@@ -1,11 +1,8 @@
 import 'package:curavault_admin/admin/data/models/admin_models.dart';
-import 'package:curavault_admin/admin/auth/admin_rbac.dart';
-import 'package:curavault_admin/admin/pages/support_session_detail_page.dart';
 import 'package:curavault_admin/admin/state/admin_store.dart';
 import 'package:curavault_admin/admin/utils/formatters.dart';
 import 'package:curavault_admin/admin/widgets/admin_layout.dart';
 import 'package:curavault_admin/theme.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -53,8 +50,7 @@ class _DiagnosticsCheckerPageState extends State<DiagnosticsCheckerPage> {
       final rep = await context.read<AdminStore>().runDiagnostics(id);
       if (!mounted) return;
       setState(() => _report = rep);
-    } catch (e) {
-      debugPrint('DiagnosticsCheckerPage run failed: $e');
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Diagnostics failed.')));
@@ -67,8 +63,6 @@ class _DiagnosticsCheckerPageState extends State<DiagnosticsCheckerPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final rep = _report;
-    final admin = context.read<AdminStore>().currentAdmin;
-    final role = admin?.role;
 
     return AdminPageScaffold(
       title: 'Diagnostics checker',
@@ -174,26 +168,9 @@ class _DiagnosticsCheckerPageState extends State<DiagnosticsCheckerPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            AdminCard(
-              header: Text('Recommended actions',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w800)),
-              child: Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.md,
-                children: [
-                  for (final a in SupportAction.values)
-                    if (a != SupportAction.closeSupportSession)
-                      _SupportActionChip(
-                        action: a,
-                        enabled: role != null &&
-                            AdminRbac.canPerformSupportAction(role, a),
-                        userIdController: _userId,
-                      ),
-                ],
-              ),
+            const AdminCard(
+              header: Text('Support actions'),
+              child: Text('Support actions are unavailable in Control.'),
             ),
           ],
         ],
@@ -265,66 +242,4 @@ class _DiagnosticRow extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SupportActionChip extends StatelessWidget {
-  const _SupportActionChip(
-      {required this.action,
-      required this.enabled,
-      required this.userIdController});
-  final SupportAction action;
-  final bool enabled;
-  final TextEditingController userIdController;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: !enabled
-          ? null
-          : () {
-              final store = context.read<AdminStore>();
-              final admin = store.currentAdmin;
-              final userId = userIdController.text.trim();
-              if (admin == null || userId.isEmpty) return;
-              showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => SupportActionConfirmSheet(
-                  supportSessionId: 'diagnostics_only',
-                  userId: userId,
-                  action: action,
-                  actorAdminId: admin.id,
-                  actorRole: admin.role,
-                  ticketReference: null,
-                ),
-              );
-            },
-      borderRadius: BorderRadius.circular(999),
-      splashColor: Colors.transparent,
-      highlightColor: cs.primary.withValues(alpha: 0.06),
-      hoverColor: cs.primary.withValues(alpha: 0.06),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md, vertical: AppSpacing.sm + 2),
-        decoration: BoxDecoration(
-          color: enabled
-              ? cs.surfaceContainerHighest
-              : cs.surfaceContainerHighest.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
-        ),
-        child: Text(action.label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: enabled
-                    ? cs.onSurfaceVariant
-                    : cs.onSurfaceVariant.withValues(alpha: 0.6))),
-      ),
-    );
-  }
-}
-
-void debugDiagnostics(String message) {
-  if (kDebugMode) debugPrint(message);
 }

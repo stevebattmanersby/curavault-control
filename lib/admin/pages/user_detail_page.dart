@@ -8,10 +8,34 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-class UserDetailPage extends StatelessWidget {
+class UserDetailPage extends StatefulWidget {
   const UserDetailPage({super.key, required this.userId});
 
   final String userId;
+
+  @override
+  State<UserDetailPage> createState() => _UserDetailPageState();
+}
+
+class _UserDetailPageState extends State<UserDetailPage> {
+  late Future<UserAccountDetail?> _lookup;
+
+  @override
+  void initState() {
+    super.initState();
+    _lookup = _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant UserDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId) _lookup = _load();
+  }
+
+  Future<UserAccountDetail?> _load() =>
+      context.read<AdminStore>().getUserDetail(widget.userId);
+
+  void _refresh() => setState(() => _lookup = _load());
 
   @override
   Widget build(BuildContext context) {
@@ -28,16 +52,16 @@ class UserDetailPage extends StatelessWidget {
         ),
       ],
       child: FutureBuilder<UserAccountDetail?>(
-        future: context.read<AdminStore>().getUserDetail(userId),
+        future: _lookup,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
             return const _LoadingUserDetail();
           }
           final u = snap.data;
           if (u == null) {
-            return _ErrorState(userId: userId);
+            return _ErrorState(onRetry: _refresh);
           }
-          return _UserDetailBody(detail: u);
+          return _UserDetailBody(detail: u, onRefresh: _refresh);
         },
       ),
     );
@@ -79,15 +103,15 @@ class _LoadingUserDetail extends StatelessWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.userId});
+  const _ErrorState({required this.onRetry});
 
-  final String userId;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return AdminCard(
-      header: Text('User not found',
+      header: Text('Account summary unavailable',
           style: Theme.of(context)
               .textTheme
               .titleMedium
@@ -95,16 +119,16 @@ class _ErrorState extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('No summary record was found for $userId.',
+          Text('Control could not load an account summary for this lookup.',
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
                   ?.copyWith(color: cs.onSurfaceVariant)),
           const SizedBox(height: AppSpacing.md),
           OutlinedButton.icon(
-            onPressed: () => context.go('/users'),
-            icon: Icon(Icons.arrow_back, color: cs.onSurface),
-            label: Text('Back to users', style: TextStyle(color: cs.onSurface)),
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry lookup'),
           ),
         ],
       ),
@@ -113,9 +137,10 @@ class _ErrorState extends StatelessWidget {
 }
 
 class _UserDetailBody extends StatelessWidget {
-  const _UserDetailBody({required this.detail});
+  const _UserDetailBody({required this.detail, required this.onRefresh});
 
   final UserAccountDetail detail;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -143,11 +168,15 @@ class _UserDetailBody extends StatelessWidget {
               ('Created', formatDateTimeShort(detail.createdAt)),
               ('Last login', formatDateTimeShort(detail.lastLoginAt)),
               ('Last active', formatDateTimeShort(detail.lastActiveAt)),
-              ('Plan', detail.plan),
-              ('Billing status', detail.billingStatus),
-              ('Subscription provider', detail.subscriptionProvider),
             ],
           ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        AccountSubscriptionSummary(
+          plan: detail.plan,
+          billingStatus: detail.billingStatus,
+          provider: detail.subscriptionProvider,
+          onRefresh: onRefresh,
         ),
         const SizedBox(height: AppSpacing.lg),
         AdminCard(
@@ -198,25 +227,6 @@ class _UserDetailBody extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         AdminCard(
-          header: Text('Limits',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w800)),
-          child: _KeyValueGrid(
-            rows: [
-              ('Storage limit', formatBytes(detail.storageLimitBytes)),
-              (
-                'AI token limit (mo)',
-                formatCompactInt(detail.aiTokenLimitThisMonth)
-              ),
-              ('Profile limit', detail.profileLimit.toString()),
-              ('Upload limit', detail.uploadLimit?.toString() ?? '—'),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        AdminCard(
           header: Text('Support status',
               style: Theme.of(context)
                   .textTheme
@@ -251,6 +261,59 @@ class _UserDetailBody extends StatelessWidget {
     if (role == null) return false;
     return AdminRbac.canViewUserEmail(role);
   }
+}
+
+class AccountSubscriptionSummary extends StatelessWidget {
+  const AccountSubscriptionSummary({
+    super.key,
+    required this.plan,
+    required this.billingStatus,
+    required this.provider,
+    required this.onRefresh,
+  });
+
+  final String plan;
+  final String billingStatus;
+  final String provider;
+  final VoidCallback onRefresh;
+
+  static String _reportedValue(String value) {
+    final trimmed = value.trim();
+    return switch (trimmed.toLowerCase()) {
+      '' || '—' || '-' || 'unknown' => 'Unknown',
+      _ => trimmed,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => AdminCard(
+        header: Row(
+          children: [
+            const Expanded(child: Text('Subscription summary')),
+            IconButton(
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Refresh account summary',
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Reported account snapshot. Source freshness is unknown. '
+              'Verify effective entitlements before advising a customer.',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _KeyValueGrid(rows: [
+              ('Reported plan', _reportedValue(plan)),
+              ('Reported billing status', _reportedValue(billingStatus)),
+              ('Reported provider', _reportedValue(provider)),
+              ('Effective limits and trial dates', 'Unavailable'),
+            ]),
+          ],
+        ),
+      );
 }
 
 class _KeyValueGrid extends StatelessWidget {
