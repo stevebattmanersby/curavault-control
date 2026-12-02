@@ -43,14 +43,24 @@ class AdminCsvExport {
     return sb.toString();
   }
 
-  static String _escape(String v) {
-    final needs = v.contains(',') ||
-        v.contains('"') ||
-        v.contains('\n') ||
-        v.contains('\r');
-    if (!needs) return v;
-    final escaped = v.replaceAll('"', '""');
-    return '"$escaped"';
+  // Apply the spreadsheet text marker before CSV quoting. Preserve the
+  // original field after the marker, including its leading whitespace.
+  static final _formulaPrefix = RegExp(r'^[=+\-@＝＋－＠]');
+
+  static String _escape(String value) {
+    final hasLeadingControl = value.startsWith('\t') ||
+        value.startsWith('\r') ||
+        value.startsWith('\n');
+    final protect =
+        hasLeadingControl || _formulaPrefix.hasMatch(value.trimLeft());
+    final cell = protect ? "'$value" : value;
+    final needsQuotes = protect ||
+        cell.contains(',') ||
+        cell.contains('"') ||
+        cell.contains('\n') ||
+        cell.contains('\r');
+    if (!needsQuotes) return cell;
+    return '"${cell.replaceAll('"', '""')}"';
   }
 
   static List<int> utf8Bytes(String csv) => const Utf8Encoder().convert(csv);
