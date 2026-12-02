@@ -53,6 +53,7 @@ void main() {
       await _openCompliance(tester, role, authorized: true);
 
       expect(find.text('Restricted privacy workflow'), findsOneWidget);
+      expect(find.textContaining('policy deadline'), findsOneWidget);
       expect(find.text('Data export requests'), findsOneWidget);
       expect(find.text('Not instrumented'), findsWidgets);
       expect(find.text('0'), findsNothing);

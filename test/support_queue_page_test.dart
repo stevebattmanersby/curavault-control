@@ -13,6 +13,8 @@ void main() {
     await _pumpQueue(tester, store);
     expect(find.text('Showing 2 of 2 fetched sessions.'), findsOneWidget);
     expect(find.text('Open'), findsOneWidget);
+    expect(find.textContaining('approved internal incident channel'),
+        findsOneWidget);
     expect(find.text('on_file'), findsNothing);
     expect(find.text('unrelated-private-field'), findsNothing);
     expect(

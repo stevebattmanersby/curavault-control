@@ -56,7 +56,8 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
     return AdminPageScaffold(
       title: 'Audit Logs',
       subtitle:
-          'Mandatory admin audit trail (metadata only, redacted as needed).',
+          'Admin audit metadata for the loaded result window. '
+          'CSV exports cover those rows only.',
       actions: [
         AdminDataSourceBadge(status: source),
         const SizedBox(width: AppSpacing.sm),

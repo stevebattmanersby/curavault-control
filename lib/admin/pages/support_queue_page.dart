@@ -69,7 +69,10 @@ class _SupportQueuePageState extends State<SupportQueuePage> {
             child: Text(
               'Case creation and lifecycle changes are unavailable in Control. '
               'Use the approved support process and keep email, message text, '
-              'attachments and health information out of case references.',
+              'attachments and health information out of case references. '
+              'If the case is outside this queue window, use the approved support '
+              'record instead. Send suspected security incidents through the '
+              'approved internal incident channel.',
             ),
           ),
           const SizedBox(height: AppSpacing.md),

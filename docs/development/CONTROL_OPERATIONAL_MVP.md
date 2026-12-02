@@ -81,3 +81,26 @@ original export. Escalate a repeated mismatch with the candidate SHA, import
 method and synthetic reproduction through the restricted audit or incident
 channel. Confirm named operators, the storage location, retention and secure
 escalation during release acceptance.
+
+## Synthetic operator acceptance
+
+Run this checklist only after the integration lead confirms a healthy isolated
+Control target and provides the exact candidate SHA, backend identity, test
+account roster and expected records. Use a fresh browser profile and synthetic
+references. Confirm the application origin and Auth target before signing in.
+Keep session material and authenticator setup data out of evidence.
+
+| Scenario | Expected outcome |
+| --- | --- |
+| Allow-listed role signs in before MFA | Show the MFA step. Protected views stay unavailable until successful verification. An invalid code leaves the viewer unauthorized. After sign-out, protected content stays unavailable. |
+| Owner, Support, Compliance, Admin, Billing and Read-only at AAL2 | Owner can reach support, compliance, audit and security. Support can reach support and account lookup. Compliance can reach compliance, audit and security. Admin can reach security. Billing and Read-only have no access to those three restricted operational areas or support. Check both navigation and direct route entry using each synthetic role. |
+| Support incident handoff | Find an opaque reference inside the fetched queue window. Search outside the window and confirm the screen describes that limit. Rehearse a restricted incident handoff with only timestamp, system and opaque reference. Control should neither create a case nor send a notification. |
+| Privacy request handoff | As Compliance, record a synthetic reference, date received, assigned owner, verification status and configured deadline in the approved rehearsal record. Route unresolved verification to the privacy lead. Verify no account disclosure or account state change occurs in Control. |
+| Audit and export | As Owner or Compliance, verify loaded row scope, actor and outcome against seeded events. Export the loaded rows, read as UTF-8 text, and compare the expected rows. Failed refresh and unmatched filter suppress export. Other roles cannot export. |
+| Entitlement visibility | Compare a known observation and an unavailable observation. Missing authority or timestamps must remain unknown. No plan, billing state or entitlement changes are made. |
+
+Record only the exact head, scenario, role, expected and observed outcome, and
+redacted evidence reference. Treat any unexpected protected view or action as a
+stop condition. UI role tests and an offline acceptance run do not establish
+server authorization or audit atomicity. Run authenticated acceptance only when
+the reviewed server contracts and isolated runtime are supplied.
