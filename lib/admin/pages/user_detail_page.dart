@@ -249,7 +249,7 @@ class _UserDetailBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        _AdminActionsCard(userId: detail.userId),
+        AccountAdminActions(userId: detail.userId),
         const SizedBox(height: AppSpacing.lg),
         _PrivacyNoticeCard(),
       ],
@@ -362,10 +362,17 @@ class _KeyValueGrid extends StatelessWidget {
   }
 }
 
-class _AdminActionsCard extends StatelessWidget {
-  const _AdminActionsCard({required this.userId});
+class AccountAdminActions extends StatelessWidget {
+  const AccountAdminActions({super.key, required this.userId});
 
   final String userId;
+
+  static const _unverifiedWorkflows = {
+    AdminUserAction.startSupportSession,
+    AdminUserAction.closeSupportSession,
+    AdminUserAction.triggerComplianceExport,
+    AdminUserAction.triggerDeletionWorkflow,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -386,9 +393,9 @@ class _AdminActionsCard extends StatelessWidget {
       );
     }
 
-    final actions = AdminUserAction.values
-        .where((a) => AdminRbac.canPerformUserAction(role, a))
-        .toList();
+    final actions = AdminUserAction.values.where((action) =>
+        !_unverifiedWorkflows.contains(action) &&
+        AdminRbac.canPerformUserAction(role, action));
     return AdminCard(
       header: Text('Admin actions',
           style: Theme.of(context)
@@ -399,7 +406,9 @@ class _AdminActionsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'All actions require a reason and are written to the audit log. This UI never displays health content.',
+            actions.isEmpty
+                ? 'No verified account actions are available for this role.'
+                : 'Provide a reason for each action. Keep health information out of operational notes.',
             style: Theme.of(context)
                 .textTheme
                 .bodySmall
