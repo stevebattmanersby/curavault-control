@@ -36,7 +36,11 @@ class CompliancePage extends StatelessWidget {
               'Handle requests through the approved restricted privacy process. '
               'Verify the requester’s identity before disclosing information '
               'or changing account state. Keep health information and identity '
-              'documents out of routine support records.',
+              'documents out of routine support records. '
+              'In the approved restricted record, note the request reference, '
+              'date received, assigned owner, verification status and policy '
+              'deadline. Escalate unresolved verification or deadline risk to '
+              'the privacy lead.',
             ),
           ),
         ),

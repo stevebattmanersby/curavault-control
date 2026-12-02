@@ -34,6 +34,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Event ID: synthetic-event'), findsOneWidget);
 
+    expect(find.textContaining('CSV exports cover those rows only.'),
+        findsOneWidget);
     final export = find.widgetWithText(TextButton, 'Export CSV');
     expect(tester.widget<TextButton>(export).onPressed, isNotNull);
 
