@@ -45,6 +45,10 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
     final auth = context.watch<AdminAuthStore>();
     final logs = store.auditLogs;
     final cs = Theme.of(context).colorScheme;
+    final source = store.dataSource(AdminDataSourceKey.auditLogs);
+    final sourceAvailable = source.kind == AdminDataSourceKind.live ||
+        source.kind == AdminDataSourceKind.mock;
+    final hasResults = sourceAvailable && store.auditLogsMatchQuery;
 
     final canExport =
         auth.role != null && AdminRbac.canExportAuditCsv(auth.role!);
@@ -54,12 +58,11 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
       subtitle:
           'Mandatory admin audit trail (metadata only, redacted as needed).',
       actions: [
-        AdminDataSourceBadge(
-            status: store.dataSource(AdminDataSourceKey.auditLogs)),
+        AdminDataSourceBadge(status: source),
         const SizedBox(width: AppSpacing.sm),
         if (canExport)
           TextButton.icon(
-            onPressed: logs.isEmpty
+            onPressed: !hasResults || store.isAuditLogsLoading || logs.isEmpty
                 ? null
                 : () async {
                     final csv = AdminCsvExport.auditLogsToCsv(logs);
@@ -103,27 +106,22 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
               dataSourceKey: AdminDataSourceKey.auditLogs,
               title: 'Audit Logs'),
           const SizedBox(height: AppSpacing.md),
-          if (store.dataSource(AdminDataSourceKey.auditLogs).kind ==
-              AdminDataSourceKind.notInstrumented)
+          if (source.kind == AdminDataSourceKind.notInstrumented)
             const Expanded(child: AdminNotInstrumentedPanel())
           else ...[
-            if (store.dataSource(AdminDataSourceKey.auditLogs).kind ==
-                AdminDataSourceKind.error)
+            if (source.kind == AdminDataSourceKind.error)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 child: AdminCard(
                   child: Text(
-                      store
-                              .dataSource(AdminDataSourceKey.auditLogs)
-                              .safeErrorMessage ??
-                          'Failed to load audit logs.',
+                      source.safeErrorMessage ?? 'Failed to load audit logs.',
                       style: Theme.of(context)
                           .textTheme
                           .bodyMedium
                           ?.copyWith(color: cs.onSurfaceVariant)),
                 ),
               ),
-            if (store.auditSummary != null)
+            if (hasResults && store.auditSummary != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 child: AdminCard(
@@ -168,7 +166,9 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
                   Text(
                     store.isAuditLogsLoading
                         ? 'Loading…'
-                        : '${logs.length} loaded',
+                        : hasResults
+                            ? '${logs.length} loaded'
+                            : 'Unavailable',
                     style: Theme.of(context)
                         .textTheme
                         .labelMedium
@@ -243,13 +243,17 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
                     onChanged: (v) => store.setAuditLogQuery(store.auditLogQuery
                         .copyWith(result: v, clearResult: v == null)),
                   ),
-                  _DateFilterChip(
-                    label: 'Date',
-                    range: store.auditLogQuery.createdRange,
-                    onChanged: (r) => store.setAuditLogQuery(store.auditLogQuery
-                        .copyWith(
-                            createdRange: r, clearCreatedRange: r == null)),
-                  ),
+                  if (source.kind == AdminDataSourceKind.mock)
+                    _DateFilterChip(
+                      label: 'Date',
+                      range: store.auditLogQuery.createdRange,
+                      onChanged: (r) => store.setAuditLogQuery(
+                          store.auditLogQuery.copyWith(
+                              createdRange: r, clearCreatedRange: r == null)),
+                    )
+                  else
+                    const Text(
+                        'Date filtering is unavailable for live events.'),
                   TextButton(
                     onPressed: () async {
                       _adminCtrl.text = '';
@@ -264,6 +268,7 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
             const SizedBox(height: AppSpacing.lg),
             Expanded(
               child: AdminCard(
+                expandChild: true,
                 header: Row(
                   children: [
                     Text('Events',
@@ -279,12 +284,16 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
                             ?.copyWith(color: cs.onSurfaceVariant)),
                   ],
                 ),
-                child: logs.isEmpty
+                child: !hasResults || logs.isEmpty
                     ? Center(
                         child: Text(
                           store.isAuditLogsLoading
                               ? 'Loading…'
-                              : 'No matching audit log rows.',
+                              : hasResults
+                                  ? 'No matching audit log rows.'
+                                  : sourceAvailable
+                                      ? 'Refresh to load events for these filters.'
+                                      : 'Audit events are unavailable.',
                           style: Theme.of(context)
                               .textTheme
                               .bodyMedium
@@ -390,6 +399,11 @@ class _AuditLogTile extends StatelessWidget {
       ),
       trailing: _ResultPill(result: entry.result),
       children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SelectableText('Event ID: ${entry.id}'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.md,
           runSpacing: AppSpacing.md,

@@ -4,7 +4,6 @@ import 'package:curavault_admin/admin/state/admin_store.dart';
 import 'package:curavault_admin/admin/utils/formatters.dart';
 import 'package:curavault_admin/admin/widgets/admin_layout.dart';
 import 'package:curavault_admin/theme.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +19,7 @@ class SupportSessionDetailPage extends StatefulWidget {
 
 class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
   bool _loading = false;
+  int _loadGeneration = 0;
   SupportSessionDetail? _detail;
   DiagnosticsReport? _diagnostics;
 
@@ -30,19 +30,33 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
   }
 
   Future<void> _load() async {
-    if (_loading) return;
-    setState(() => _loading = true);
+    final sessionId = widget.supportSessionId;
+    final generation = ++_loadGeneration;
+    setState(() {
+      _loading = true;
+      _detail = null;
+      _diagnostics = null;
+    });
     try {
-      final res = await context
-          .read<AdminStore>()
-          .getSupportSessionDetail(widget.supportSessionId);
-      if (!mounted) return;
+      final res =
+          await context.read<AdminStore>().getSupportSessionDetail(sessionId);
+      if (!mounted || generation != _loadGeneration) return;
       setState(() => _detail = res);
-    } catch (e) {
-      debugPrint('SupportSessionDetailPage load failed: $e');
+    } catch (_) {
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _detail = null);
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loading = false);
+      }
     }
+  }
+
+  @override
+  void didUpdateWidget(covariant SupportSessionDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.supportSessionId != widget.supportSessionId) _load();
   }
 
   @override
@@ -70,14 +84,6 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
                 borderRadius: BorderRadius.circular(AppRadius.lg)),
           ),
         ),
-        const SizedBox(width: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: detail == null
-              ? null
-              : () => _openActionSheet(SupportAction.closeSupportSession),
-          icon: Icon(Icons.check_circle_outline, color: cs.onSurface),
-          label: Text('Close', style: TextStyle(color: cs.onSurface)),
-        ),
       ],
       child: _loading && detail == null
           ? Center(child: CircularProgressIndicator(color: cs.primary))
@@ -86,7 +92,7 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Session not found',
+                      Text('Session details unavailable',
                           style: Theme.of(context)
                               .textTheme
                               .titleMedium
@@ -100,7 +106,7 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
                               ?.copyWith(color: cs.onSurfaceVariant)),
                       const SizedBox(height: AppSpacing.md),
                       OutlinedButton.icon(
-                        onPressed: () => context.pop(),
+                        onPressed: () => context.go('/support'),
                         icon: Icon(Icons.arrow_back, color: cs.onSurface),
                         label:
                             Text('Back', style: TextStyle(color: cs.onSurface)),
@@ -117,16 +123,15 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
                         _MiniStat(
                             label: 'Session ID',
                             value: detail.supportSessionId),
-                        _MiniStat(label: 'Status', value: detail.status.label),
                         _MiniStat(
-                            label: 'Consent',
-                            value: detail.consentWindowStatus),
+                            label: 'Case reference',
+                            value: detail.ticketReference ?? 'Unavailable'),
                         _MiniStat(
-                            label: 'Access expires',
-                            value: formatDateTimeShort(detail.accessExpiresAt)),
-                        _MiniStat(
-                            label: 'Assigned',
-                            value: detail.assignedAdmin ?? '—'),
+                          label: 'Reported status',
+                          value: detail.status == SupportSessionStatus.pending
+                              ? 'Unverified'
+                              : detail.status.label,
+                        ),
                         _MiniStat(
                             label: 'Last updated',
                             value: formatDateTimeShort(detail.updatedAt)),
@@ -141,8 +146,11 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
                     const SizedBox(height: AppSpacing.md),
                     _TwoCol(
                       left: _OpenErrorsCard(openErrors: detail.openErrors),
-                      right:
-                          _ActionsCard(role: role, onAction: _openActionSheet),
+                      right: const AdminCard(
+                        header: Text('Session lifecycle'),
+                        child:
+                            Text('Support actions are unavailable in Control.'),
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     AdminCard(
@@ -164,17 +172,27 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
                         report: _diagnostics,
                         isLoading: _loading && _diagnostics == null,
                         onRun: () async {
-                          setState(() => _loading = true);
+                          final generation = _loadGeneration;
+                          setState(() {
+                            _loading = true;
+                            _diagnostics = null;
+                          });
                           try {
                             final rep = await context
                                 .read<AdminStore>()
                                 .runDiagnostics(detail.userId);
-                            if (!mounted) return;
+                            if (!mounted || generation != _loadGeneration) {
+                              return;
+                            }
                             setState(() => _diagnostics = rep);
-                          } catch (e) {
-                            debugPrint('Run diagnostics failed: $e');
+                          } catch (_) {
+                            if (mounted && generation == _loadGeneration) {
+                              setState(() => _diagnostics = null);
+                            }
                           } finally {
-                            if (mounted) setState(() => _loading = false);
+                            if (mounted && generation == _loadGeneration) {
+                              setState(() => _loading = false);
+                            }
                           }
                         },
                       ),
@@ -201,27 +219,6 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
                   ],
                 ),
     );
-  }
-
-  void _openActionSheet(SupportAction action) {
-    final store = context.read<AdminStore>();
-    final admin = store.currentAdmin;
-    final detail = _detail;
-    if (admin == null || detail == null) return;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => SupportActionConfirmSheet(
-        supportSessionId: detail.supportSessionId,
-        userId: detail.userId,
-        action: action,
-        actorAdminId: admin.id,
-        actorRole: admin.role,
-        ticketReference: detail.ticketReference,
-      ),
-    ).then((_) => _load());
   }
 }
 
@@ -326,7 +323,6 @@ class _SessionUserCard extends StatelessWidget {
           _KV(
               label: 'Failed upload count',
               value: detail.failedUploadCount.toString()),
-          _KV(label: 'Consent window', value: detail.consentWindowStatus),
           _KV(label: 'Ticket', value: detail.ticketReference ?? '—'),
           const SizedBox(height: AppSpacing.sm),
           Align(
@@ -420,86 +416,6 @@ class _CodeChip extends StatelessWidget {
       child: Text(code,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: cs.onErrorContainer, fontWeight: FontWeight.w800)),
-    );
-  }
-}
-
-class _ActionsCard extends StatelessWidget {
-  const _ActionsCard({required this.role, required this.onAction});
-  final AdminRole? role;
-  final void Function(SupportAction action) onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return AdminCard(
-      header: Text('Support actions',
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(fontWeight: FontWeight.w800)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Every action requires a reason, confirmation, and is written to the audit log.',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.md,
-            children: [
-              for (final a in SupportAction.values)
-                _ActionButton(
-                  icon: _iconFor(a),
-                  label: a.label,
-                  enabled: role != null &&
-                      AdminRbac.canPerformSupportAction(role!, a),
-                  onPressed: () => onAction(a),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  IconData _iconFor(SupportAction a) => switch (a) {
-        SupportAction.resendVerificationEmail => Icons.email_outlined,
-        SupportAction.forceLogout => Icons.logout,
-        SupportAction.revokeActiveSessions => Icons.key_off,
-        SupportAction.extendTrial => Icons.hourglass_top,
-        SupportAction.temporarilyIncreaseStorageLimit => Icons.storage_outlined,
-        SupportAction.temporarilyIncreaseAiLimit => Icons.smart_toy_outlined,
-        SupportAction.suspendAccount => Icons.block,
-        SupportAction.unsuspendAccount => Icons.lock_open,
-        SupportAction.addSupportNote => Icons.sticky_note_2_outlined,
-        SupportAction.closeSupportSession => Icons.check_circle_outline,
-      };
-}
-
-class _ActionButton extends StatelessWidget {
-  const _ActionButton(
-      {required this.icon,
-      required this.label,
-      required this.enabled,
-      required this.onPressed});
-  final IconData icon;
-  final String label;
-  final bool enabled;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return OutlinedButton.icon(
-      onPressed: enabled ? onPressed : null,
-      icon: Icon(icon, color: cs.onSurface),
-      label: Text(label, style: TextStyle(color: cs.onSurface)),
     );
   }
 }
@@ -693,243 +609,4 @@ class _KV extends StatelessWidget {
       ),
     );
   }
-}
-
-class SupportActionConfirmSheet extends StatefulWidget {
-  const SupportActionConfirmSheet({
-    super.key,
-    required this.supportSessionId,
-    required this.userId,
-    required this.action,
-    required this.actorAdminId,
-    required this.actorRole,
-    required this.ticketReference,
-  });
-
-  final String supportSessionId;
-  final String userId;
-  final SupportAction action;
-  final String actorAdminId;
-  final AdminRole actorRole;
-  final String? ticketReference;
-
-  @override
-  State<SupportActionConfirmSheet> createState() =>
-      _SupportActionConfirmSheetState();
-}
-
-class _SupportActionConfirmSheetState extends State<SupportActionConfirmSheet> {
-  late final TextEditingController _reason;
-  late final TextEditingController _param;
-  bool _confirm = false;
-  bool _submitting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _reason = TextEditingController();
-    _param = TextEditingController();
-  }
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    _param.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
-    final needsParam = widget.action == SupportAction.extendTrial ||
-        widget.action == SupportAction.temporarilyIncreaseStorageLimit ||
-        widget.action == SupportAction.temporarilyIncreaseAiLimit ||
-        widget.action == SupportAction.addSupportNote;
-
-    String paramLabel() => switch (widget.action) {
-          SupportAction.extendTrial => 'Extension (days)',
-          SupportAction.temporarilyIncreaseStorageLimit =>
-            'New storage limit (bytes)',
-          SupportAction.temporarilyIncreaseAiLimit =>
-            'New AI token limit (month)',
-          SupportAction.addSupportNote => 'Support note',
-          _ => 'Parameter',
-        };
-
-    final paramMultiline = widget.action == SupportAction.addSupportNote;
-
-    return SafeArea(
-      child: Container(
-        margin: const EdgeInsets.all(AppSpacing.lg),
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                      child: Text(widget.action.label,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w800))),
-                  IconButton(
-                    onPressed: _submitting ? null : () => context.pop(),
-                    icon: Icon(Icons.close, color: cs.onSurfaceVariant),
-                    splashColor: Colors.transparent,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text('Support session: ${widget.supportSessionId}',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelMedium
-                      ?.copyWith(color: cs.onSurfaceVariant)),
-              Text('Target user: ${widget.userId}',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelMedium
-                      ?.copyWith(color: cs.onSurfaceVariant)),
-              const SizedBox(height: AppSpacing.lg),
-              if (needsParam) ...[
-                TextField(
-                  controller: _param,
-                  minLines: paramMultiline ? 2 : 1,
-                  maxLines: paramMultiline ? 5 : 1,
-                  decoration: InputDecoration(
-                    labelText: paramLabel(),
-                    filled: true,
-                    fillColor: cs.surfaceContainerHighest,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        borderSide: BorderSide.none),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              TextField(
-                controller: _reason,
-                minLines: 2,
-                maxLines: 5,
-                decoration: InputDecoration(
-                  labelText: 'Reason (required)',
-                  hintText: 'Explain why this action is necessary…',
-                  filled: true,
-                  fillColor: cs.surfaceContainerHighest,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      borderSide: BorderSide.none),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              CheckboxListTile(
-                value: _confirm,
-                onChanged: _submitting
-                    ? null
-                    : (v) => setState(() => _confirm = v ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                title: Text('I confirm this is appropriate and auditable',
-                    style: Theme.of(context).textTheme.labelLarge),
-                subtitle: Text(
-                    'This action will be recorded in the admin audit log.',
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: cs.onSurfaceVariant)),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _submitting ? null : () => context.pop(),
-                      child:
-                          Text('Cancel', style: TextStyle(color: cs.onSurface)),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _submitting
-                          ? null
-                          : () async {
-                              final reason = _reason.text.trim();
-                              if (reason.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content: Text('Reason is required.')));
-                                return;
-                              }
-                              if (!_confirm) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content: Text(
-                                            'Please confirm to proceed.')));
-                                return;
-                              }
-                              setState(() => _submitting = true);
-                              try {
-                                final params = <String, dynamic>{};
-                                final p = _param.text.trim();
-                                if (p.isNotEmpty) params['value'] = p;
-                                await context
-                                    .read<AdminStore>()
-                                    .performSupportAction(
-                                      SupportActionRequest(
-                                        actorAdminId: widget.actorAdminId,
-                                        actorRole: widget.actorRole,
-                                        supportSessionId:
-                                            widget.supportSessionId,
-                                        userId: widget.userId,
-                                        action: widget.action,
-                                        reason: reason,
-                                        ticketReference: widget.ticketReference,
-                                        parameters:
-                                            params.isEmpty ? null : params,
-                                      ),
-                                    );
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                    content: Text(
-                                        'Action completed: ${widget.action.label}')));
-                                context.pop();
-                              } catch (e) {
-                                debugPrint('Support action failed: $e');
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content: Text('Action failed.')));
-                              } finally {
-                                if (mounted) {
-                                  setState(() => _submitting = false);
-                                }
-                              }
-                            },
-                      child: Text(_submitting ? 'Working…' : 'Confirm action',
-                          style: TextStyle(color: cs.onPrimary)),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-void debugSupportDetail(String message) {
-  if (kDebugMode) debugPrint(message);
 }

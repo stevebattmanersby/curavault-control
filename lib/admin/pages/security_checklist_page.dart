@@ -30,6 +30,28 @@ class SecurityChecklistPage extends StatelessWidget {
       subtitle:
           'Defense-in-depth signals for privacy, RLS, and audit logging (best-effort, no PHI).',
       actions: [
+        TextButton(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Escalate a security incident'),
+              content: const Text(
+                'Contact the designated security incident owner through your '
+                'approved internal channel. Include the UTC time, affected '
+                'system, and audit event or ticket reference if available. '
+                'Keep health records, account secrets and raw logs out of the '
+                'message. This checklist does not submit an incident report.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          ),
+          child: const Text('Incident escalation'),
+        ),
         IconButton(
           onPressed: () =>
               context.read<AdminStore>().refreshSecurityChecklist(),
