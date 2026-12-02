@@ -178,6 +178,9 @@ class AdminStore extends ChangeNotifier {
 
   AuditLogQuery _auditLogQuery = const AuditLogQuery();
   AuditLogQuery get auditLogQuery => _auditLogQuery;
+  AuditLogQuery? _loadedAuditLogQuery;
+  bool get auditLogsMatchQuery =>
+      identical(_loadedAuditLogQuery, _auditLogQuery);
 
   bool _isAuditLogsLoading = false;
   bool get isAuditLogsLoading => _isAuditLogsLoading;
@@ -702,14 +705,16 @@ class AdminStore extends ChangeNotifier {
 
   Future<void> refreshAuditLogs() async {
     if (_isAuditLogsLoading) return;
+    final query = _auditLogQuery;
     _isAuditLogsLoading = true;
     notifyListeners();
     try {
-      _auditLogs =
-          await _repository.listAuditLogs(query: _auditLogQuery, limit: 80);
+      _auditLogs = await _repository.listAuditLogs(query: query, limit: 80);
       _auditSummary = await _repository.getAuditSummary();
+      _loadedAuditLogQuery = query;
       _syncDataSourceFromRepository(AdminDataSourceKey.auditLogs);
     } catch (e) {
+      _loadedAuditLogQuery = null;
       debugPrint('AdminStore.refreshAuditLogs failed: $e');
       if (e is AdminNotInstrumentedException) {
         _auditLogs = const [];

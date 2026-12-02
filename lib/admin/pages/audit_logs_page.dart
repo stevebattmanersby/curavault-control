@@ -46,8 +46,9 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
     final logs = store.auditLogs;
     final cs = Theme.of(context).colorScheme;
     final source = store.dataSource(AdminDataSourceKey.auditLogs);
-    final hasResults = source.kind == AdminDataSourceKind.live ||
+    final sourceAvailable = source.kind == AdminDataSourceKind.live ||
         source.kind == AdminDataSourceKind.mock;
+    final hasResults = sourceAvailable && store.auditLogsMatchQuery;
 
     final canExport =
         auth.role != null && AdminRbac.canExportAuditCsv(auth.role!);
@@ -290,7 +291,9 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
                               ? 'Loading…'
                               : hasResults
                                   ? 'No matching audit log rows.'
-                                  : 'Audit events are unavailable.',
+                                  : sourceAvailable
+                                      ? 'Refresh to load events for these filters.'
+                                      : 'Audit events are unavailable.',
                           style: Theme.of(context)
                               .textTheme
                               .bodyMedium

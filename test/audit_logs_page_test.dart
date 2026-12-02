@@ -37,6 +37,13 @@ void main() {
     final export = find.widgetWithText(TextButton, 'Export CSV');
     expect(tester.widget<TextButton>(export).onPressed, isNotNull);
 
+    store.changeFiltersWithoutLoading();
+    await tester.pumpAndSettle();
+    expect(find.text('admin_login'), findsNothing);
+    expect(
+        find.text('Refresh to load events for these filters.'), findsOneWidget);
+    expect(tester.widget<TextButton>(export).onPressed, isNull);
+
     store.failRefresh();
     await tester.pumpAndSettle();
 
@@ -56,6 +63,10 @@ class _OwnerAuth extends ChangeNotifier implements AdminAuthStore {
 
 class _AuditStore extends ChangeNotifier implements AdminStore {
   AdminDataSourceKind _kind = AdminDataSourceKind.live;
+  bool _matchesQuery = true;
+
+  @override
+  bool get auditLogsMatchQuery => _matchesQuery;
 
   @override
   AdminUser? get currentAdmin => null;
@@ -82,6 +93,11 @@ class _AuditStore extends ChangeNotifier implements AdminStore {
 
   void failRefresh() {
     _kind = AdminDataSourceKind.error;
+    notifyListeners();
+  }
+
+  void changeFiltersWithoutLoading() {
+    _matchesQuery = false;
     notifyListeners();
   }
 
