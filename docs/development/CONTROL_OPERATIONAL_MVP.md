@@ -41,3 +41,43 @@ sessions, synthetic support and rights requests, source coverage and audit trail
 and explicit disposition of unavailable capabilities. If a presentation
 regression is found, revert the affected UI change; backend permissions,
 records and routes require their own approved recovery procedures.
+
+## Audit CSV handling for operators
+
+During synthetic acceptance, use the authorized Owner or Compliance account and
+an approved local workspace. Record the Control candidate SHA, applied filters,
+export time and observed row count in the restricted evidence register. Confirm
+that the screen marks unavailable data and disables export after a failed
+refresh or filter mismatch. Keep original downloads in approved restricted
+storage under the retention schedule. Share the event reference and outcome in
+the handoff, with the export itself retained in restricted storage.
+
+For exact checks on Windows, read the original export with a UTF-8 CSV parser.
+This example reads the selected file as text fields and reports only the count.
+
+```powershell
+$rows = @(Import-Csv -Encoding utf8 -LiteralPath 'C:\path\to\audit-export.csv')
+$rows.Count
+```
+
+Compare scoped audit fields against the original export or this parsed result.
+Treat the leading apostrophe on a protected cell as part of the export's safety
+encoding. An audit export represents the bounded rows shown by the app. A row
+count alone cannot establish complete audit coverage.
+
+Independent Windows Excel 16 checks showed that the seven synthetic protected
+cells stayed literal. Opening the CSV directly preserved the quoted multiline
+cell but misread UTF-8 characters and dropped leading zeros from identifiers.
+The legacy explicit UTF-8 import with every column set to text preserved the
+characters and identifiers but split a quoted multiline field into two rows.
+The UTF-8 parser above preserved the eight synthetic rows, the original
+identifiers and multiline contents. Use spreadsheet copies for exploratory
+review only after checking row count and key fields against the original. Keep
+resaved files separate from the audit evidence. Other spreadsheet applications
+and save/reimport behavior need their own verification before operational use.
+
+If a field or row differs after import, close the derived copy and return to the
+original export. Escalate a repeated mismatch with the candidate SHA, import
+method and synthetic reproduction through the restricted audit or incident
+channel. Confirm named operators, the storage location, retention and secure
+escalation during release acceptance.
