@@ -12,7 +12,7 @@ void main() {
   testWidgets('a failed refresh hides cached events and disables CSV export',
       (tester) async {
     final store = _AuditStore();
-    final auth = _OwnerAuth();
+    final auth = _SyntheticAuth(AdminRole.owner);
     await tester.binding.setSurfaceSize(const Size(1400, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     addTearDown(store.dispose);
@@ -53,11 +53,60 @@ void main() {
     expect(find.text('Audit events are unavailable.'), findsOneWidget);
     expect(tester.widget<TextButton>(export).onPressed, isNull);
   });
+  testWidgets('only owner and compliance can export loaded rows',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1400, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final auth = _SyntheticAuth(null);
+    final store = _AuditStore();
+    addTearDown(auth.dispose);
+    addTearDown(store.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AdminStore>.value(value: store),
+          ChangeNotifierProvider<AdminAuthStore>.value(value: auth),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AuditLogsPage())),
+      ),
+    );
+
+    final export = find.widgetWithText(TextButton, 'Export CSV');
+    expect(export, findsNothing);
+    for (final role in [
+      AdminRole.owner,
+      AdminRole.admin,
+      AdminRole.support,
+      AdminRole.compliance,
+      AdminRole.billing,
+      AdminRole.readOnly,
+    ]) {
+      auth.setRole(role);
+      await tester.pumpAndSettle();
+      if (role == AdminRole.owner || role == AdminRole.compliance) {
+        expect(tester.widget<TextButton>(export).onPressed, isNotNull);
+      } else {
+        expect(export, findsNothing, reason: role.name);
+      }
+    }
+
+    auth.setRole(null);
+    await tester.pumpAndSettle();
+    expect(export, findsNothing);
+  });
 }
 
-class _OwnerAuth extends ChangeNotifier implements AdminAuthStore {
+class _SyntheticAuth extends ChangeNotifier implements AdminAuthStore {
+  _SyntheticAuth(this.role);
+
+  void setRole(AdminRole? next) {
+    role = next;
+    notifyListeners();
+  }
+
   @override
-  AdminRole get role => AdminRole.owner;
+  AdminRole? role;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
