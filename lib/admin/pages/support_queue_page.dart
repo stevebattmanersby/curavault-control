@@ -17,7 +17,14 @@ class SupportQueuePage extends StatefulWidget {
 }
 
 class _SupportQueuePageState extends State<SupportQueuePage> {
-  String _reference = '';
+  final _referenceController = TextEditingController();
+
+  @override
+  void dispose() {
+    _referenceController.dispose();
+    super.dispose();
+  }
+
   bool _refreshing = false;
 
   Future<void> _refresh() async {
@@ -34,10 +41,11 @@ class _SupportQueuePageState extends State<SupportQueuePage> {
     final store = context.watch<AdminStore>();
     final status = store.dataSource(AdminDataSourceKey.support);
     final fetched = store.supportSessions;
+    final reference = _referenceController.text.trim();
     final sessions = fetched.where((session) {
-      return _reference.isEmpty ||
-          session.supportSessionId == _reference ||
-          session.ticketReference == _reference;
+      return reference.isEmpty ||
+          session.supportSessionId == reference ||
+          session.ticketReference == reference;
     }).toList();
 
     return AdminPageScaffold(
@@ -89,8 +97,8 @@ class _SupportQueuePageState extends State<SupportQueuePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextField(
-                    onChanged: (value) =>
-                        setState(() => _reference = value.trim()),
+                    controller: _referenceController,
+                    onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       labelText: 'Exact session ID or case reference',
                       helperText: 'Searches only the fetched queue window.',

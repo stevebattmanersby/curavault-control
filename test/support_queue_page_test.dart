@@ -36,6 +36,10 @@ void main() {
     await tester.tap(find.text('Refresh queue'));
     await tester.pumpAndSettle();
     expect(store.refreshes, 1);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'SUP-902');
+    expect(find.text('No matching sessions in the fetched window.'),
+        findsOneWidget);
   });
 
   testWidgets('failed retrieval hides previously fetched sessions',
@@ -89,6 +93,7 @@ class _QueueStore extends ChangeNotifier implements AdminStore {
   @override
   Future<void> refreshSupportQueue() async {
     refreshes++;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
   }
 
   @override
