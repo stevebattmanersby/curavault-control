@@ -71,6 +71,17 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
       subtitle:
           'Diagnostics and account metadata only. Health content is never displayed.',
       actions: [
+        OutlinedButton.icon(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/support');
+            }
+          },
+          icon: const Icon(Icons.arrow_back),
+          label: const Text('Back to support queue'),
+        ),
         TextButton.icon(
           onPressed: () => context.go(
               '/support/diagnostics${detail == null ? '' : '?userId=${Uri.encodeComponent(detail.userId)}'}'),
@@ -108,13 +119,6 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
                         onPressed: _load,
                         icon: Icon(Icons.refresh),
                         label: Text('Retry session'),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      OutlinedButton.icon(
-                        onPressed: () => context.go('/support'),
-                        icon: Icon(Icons.arrow_back, color: cs.onSurface),
-                        label:
-                            Text('Back', style: TextStyle(color: cs.onSurface)),
                       ),
                     ],
                   ),
