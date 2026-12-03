@@ -98,13 +98,18 @@ class _SupportSessionDetailPageState extends State<SupportSessionDetailPage> {
                               .titleMedium
                               ?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: AppSpacing.sm),
-                      Text(
-                          'Try returning to the queue and selecting a session again.',
+                      Text('Retry this session or return to the support queue.',
                           style: Theme.of(context)
                               .textTheme
                               .bodyMedium
                               ?.copyWith(color: cs.onSurfaceVariant)),
                       const SizedBox(height: AppSpacing.md),
+                      FilledButton.icon(
+                        onPressed: _load,
+                        icon: Icon(Icons.refresh),
+                        label: Text('Retry session'),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
                       OutlinedButton.icon(
                         onPressed: () => context.go('/support'),
                         icon: Icon(Icons.arrow_back, color: cs.onSurface),
