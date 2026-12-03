@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:curavault_admin/admin/pages/support_session_detail_page.dart';
 import 'package:curavault_admin/admin/data/data_source_status.dart';
 import 'package:curavault_admin/admin/data/models/admin_models.dart';
 import 'package:curavault_admin/admin/pages/support_queue_page.dart';
@@ -42,6 +44,48 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('returning from a session keeps the selected queue filter',
+      (tester) async {
+    final store = _QueueStore(AdminDataSourceKind.live);
+    final router = GoRouter(
+      initialLocation: '/support',
+      routes: [
+        GoRoute(
+          path: '/support',
+          builder: (_, __) => const Scaffold(body: SupportQueuePage()),
+          routes: [
+            GoRoute(
+              path: ':sessionId',
+              builder: (_, state) => Scaffold(
+                body: SupportSessionDetailPage(
+                  supportSessionId: state.pathParameters['sessionId']!,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    addTearDown(store.dispose);
+    await tester.binding.setSurfaceSize(const Size(1400, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(ChangeNotifierProvider<AdminStore>.value(
+      value: store,
+      child: MaterialApp.router(routerConfig: router),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'SUP-9021');
+    await tester.pump();
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    expect(find.text('Session details unavailable'), findsOneWidget);
+    await tester.tap(find.text('Back to support queue'));
+    await tester.pumpAndSettle();
+    expect(find.text('SUP-9021'), findsWidgets);
+    expect(find.text('Showing 1 of 2 fetched sessions.'), findsOneWidget);
+  });
+
   testWidgets('failed retrieval hides previously fetched sessions',
       (tester) async {
     await _pumpQueue(tester, _QueueStore(AdminDataSourceKind.error));
@@ -64,6 +108,10 @@ class _QueueStore extends ChangeNotifier implements AdminStore {
   _QueueStore(this.kind);
   final AdminDataSourceKind kind;
   int refreshes = 0;
+
+  @override
+  Future<SupportSessionDetail?> getSupportSessionDetail(String id) async =>
+      null;
 
   @override
   AdminUser? get currentAdmin => null;

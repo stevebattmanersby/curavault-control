@@ -150,7 +150,7 @@ class _SupportQueuePageState extends State<SupportQueuePage> {
                               DataCell(TextButton(
                                 onPressed: session.supportSessionId.isEmpty
                                     ? null
-                                    : () => context.go(
+                                    : () => context.push(
                                         '/support/${Uri.encodeComponent(session.supportSessionId)}'),
                                 child: const Text('View'),
                               )),
