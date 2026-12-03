@@ -55,8 +55,7 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
 
     return AdminPageScaffold(
       title: 'Audit Logs',
-      subtitle:
-          'Admin audit metadata for the loaded result window. '
+      subtitle: 'Admin audit metadata for the loaded result window. '
           'CSV exports cover those rows only.',
       actions: [
         AdminDataSourceBadge(status: source),
@@ -100,7 +99,7 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
           tooltip: 'Refresh',
         ),
       ],
-      child: Column(
+      child: ListView(
         children: [
           AdminOwnerDataSourcePanel(
               store: store,
@@ -108,7 +107,7 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
               title: 'Audit Logs'),
           const SizedBox(height: AppSpacing.md),
           if (source.kind == AdminDataSourceKind.notInstrumented)
-            const Expanded(child: AdminNotInstrumentedPanel())
+            const SizedBox(height: 240, child: AdminNotInstrumentedPanel())
           else ...[
             if (source.kind == AdminDataSourceKind.error)
               Padding(
@@ -267,7 +266,9 @@ class _AuditLogsPageState extends State<AuditLogsPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Expanded(
+            SizedBox(
+              height: (MediaQuery.sizeOf(context).height * 0.45)
+                  .clamp(240.0, 640.0),
               child: AdminCard(
                 expandChild: true,
                 header: Row(
