@@ -95,6 +95,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(export, findsNothing);
   });
+
+  testWidgets('short viewport can scroll from filters to audit events',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final auth = _SyntheticAuth(AdminRole.compliance);
+    final store = _AuditStore();
+    addTearDown(auth.dispose);
+    addTearDown(store.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AdminStore>.value(value: store),
+          ChangeNotifierProvider<AdminAuthStore>.value(value: auth),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AuditLogsPage())),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final event = find.text('admin_login');
+    await tester.ensureVisible(event);
+    await tester.pumpAndSettle();
+    expect(event.hitTestable(), findsOneWidget);
+    await tester.tap(event);
+    await tester.pumpAndSettle();
+    expect(find.text('Event ID: synthetic-event'), findsOneWidget);
+  });
 }
 
 class _SyntheticAuth extends ChangeNotifier implements AdminAuthStore {
