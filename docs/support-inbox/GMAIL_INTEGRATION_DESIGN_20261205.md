@@ -1,6 +1,8 @@
 # Control support inbox: minimum integration and Phase 1 contract
 
-Status: **HIGH-risk design candidate, not independently accepted or enabled**.
+Status: **HIGH-risk disconnected candidate, not enabled**. CV-03 accepted the
+manual-first separation at #22 comment7438199240 and requested exact reply-envelope
+binding. This successor addresses that finding; independent delta review pending.
 Base: Control `d5144c0d381930dcc53dfcd052670dd00b0bf341`, verified local and
 remote main on 5 December 2026. Dedicated branch
 `codex/cv01-support-inbox-contract-20261205`. CV-01 owns this design/model;
@@ -116,10 +118,12 @@ case. These are additions requiring a reviewed migration; no SQL is supplied or
 run. Reuse existing support sessions for case association; keep mailbox lifecycle
 in a sidecar rather than repurpose existing user-access-session statuses.
 
-1. Owner chooses an explicit initial coverage window before any read. Bootstrap
-   records an initial history boundary, enumerates bounded pages in that window,
-   then reconciles history from that boundary to avoid a bootstrap race. Overflow
-   is backlog/incomplete, never silently skipped or called current.
+1. Owner chooses an explicitly enumerable label/ID subset in the already
+   segregated mailbox, or a prospective history baseline with historical coverage
+   marked unknown. Metadata scope cannot use a date `q` search: do not promise a
+   date-window bootstrap under that scope. A subset bootstrap records its initial
+   history boundary, enumerates bounded pages, then reconciles from that boundary.
+   Overflow is backlog/incomplete, never silently skipped or called current.
 2. Hourly worker has one bounded lease per connection and fixed page/message/time
    ceilings. Proposed development ceiling: 200 normalized events/attempt, 60s;
    live limits are part of enablement review. History IDs stay decimal strings,
@@ -174,6 +178,31 @@ Reject CR/LF/header injection, recipient substitution, unexpected reply-to/forwa
 or reply-all recipients. Gmail thread association also needs RFC reply headers;
 it must not silently add participants. Body edits, new inbound mail, permission
 revocation or alias drift invalidate approval. Recheck active role/AAL2 at commit.
+
+The disconnected successor makes this binding executable. `createReplyEnvelope`
+defensively copies and freezes the exact mailbox, parent Gmail message ID, Gmail
+thread ID, ordered To/Cc/Bcc arrays, subject, plain-text body, In-Reply-To and
+ordered References. UTF-16 strings must be well formed; no trimming, Unicode
+normalization, case folding, sorting or role merging occurs. The canonical digest
+is SHA256 over UTF-8 `JSON.stringify` of the fixed ordered array:
+`["curavault.support.reply-envelope.v1", mailbox, parentMessageId, threadId,
+to, cc, bcc, subject, body, inReplyTo, references]`.
+This digest is bound alongside the existing actor/case/message-version/role/
+From/Reply-To/alias/connection-generation controls. Reservation recomputes it;
+two messages with the same revision cannot substitute for one another. The
+envelope mailbox must equal the outer connection binding. Receipts contain only
+phase, aggregate binding digest and approver ID; no subject, body, recipients,
+headers or Gmail IDs enter receipts/audit. This is digest commitment, not encryption
+or anonymization; any stored digest still needs approved access/retention policy.
+
+The model bounds 100 recipients total, 100 References, 998 UTF-16 units per
+header/address item and 65,536 per body. Header CR/LF/NUL and unsupported HTML,
+attachments or extra fields refuse. These are synthetic model bounds, not a
+production MIME validator or mailbox parser. Future adapter must validate actual
+addresses/RFC headers, present the exact private envelope to the human, and prove
+the dispatched MIME corresponds to it without adding recipients or content. The
+old digest-only model shape refuses; no deployed API or persisted approval uses
+this isolated model. No app, server, schema or permission change is included.
 [Send-as identity](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.settings.sendAs),
 [thread reply requirements](https://developers.google.com/workspace/gmail/api/guides/threads).
 
@@ -231,3 +260,13 @@ no transport callback. Reconstructed JSON tests prove protocol state exclusion,
 not power-loss persistence. Synthetic roles/alias evidence are untrusted fixtures,
 not a production verification mechanism; never import this module into the app.
 No schema, production files, dependencies or runtime configuration changed.
+
+Remaining review gates are explicit: the 200-event ceiling does not yet prove
+durable backlog progress; cursor+audit atomicity and crash recovery need the later
+adapter. Reconstructed uncertain state tests do not prove durable outbox exclusion
+across restart or prevent a caller inventing another approval. That requires an
+authoritative intent record/CAS and human reconciliation before any live send.
+The business-account Support Watch checkpoint (#22 comment7438201326) is external
+monitoring, not a deployed Control connector or verified send-as identity; this
+work adds no duplicate watcher or mailbox access. CV-04 retains isolation/sender
+verification, and existing correspondence retention remains unchanged.

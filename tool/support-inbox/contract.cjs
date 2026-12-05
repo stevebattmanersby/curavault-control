@@ -80,22 +80,51 @@ function transitionCase(value, next, context) {
     audit: { event: 'support_case_transition', actor: context.id, from: value.status, to: next } };
 }
 
+// Inert, plain-text envelope model, not an RFC/MIME parser or mail adapter.
+// Preserve exact strings and array order: no trimming, case folding, Unicode
+// normalization, recipient sorting or role merging after human approval.
+function createReplyEnvelope(value) {
+  exact(value, ['mailbox', 'parentMessageId', 'threadId', 'to', 'cc', 'bcc',
+    'subject', 'body', 'inReplyTo', 'references']);
+  const text = (v, max, empty = false) => typeof v === 'string' &&
+    v.isWellFormed() && v.length <= max && (empty || v.length > 0);
+  const header = (v, max, empty = false) => text(v, max, empty) && !/[\r\n\0]/.test(v);
+  const list = (v, max) => Array.isArray(v) && v.length <= max &&
+    Array.from(v).every(item => header(item, 998));
+  if (!id(value.mailbox) || !id(value.parentMessageId) || !id(value.threadId) ||
+      !list(value.to, 100) || !value.to.length || !list(value.cc, 100) ||
+      !list(value.bcc, 100) || value.to.length + value.cc.length + value.bcc.length > 100 ||
+      !header(value.subject, 998, true) || !text(value.body, 65536, true) ||
+      !header(value.inReplyTo, 998) || !list(value.references, 100)) fail();
+  return Object.freeze({ mailbox: value.mailbox, parentMessageId: value.parentMessageId,
+    threadId: value.threadId, to: Object.freeze([...value.to]), cc: Object.freeze([...value.cc]),
+    bcc: Object.freeze([...value.bcc]), subject: value.subject, body: value.body,
+    inReplyTo: value.inReplyTo, references: Object.freeze([...value.references]) });
+}
+function envelopeDigest(value) {
+  const e = createReplyEnvelope(value);
+  // SHA256 of UTF-8 JSON.stringify of this fixed, domain-separated array.
+  // Only the digest enters the receipt; the private draft is not audit content.
+  return hash(['curavault.support.reply-envelope.v1', e.mailbox, e.parentMessageId,
+    e.threadId, e.to, e.cc, e.bcc, e.subject, e.body, e.inReplyTo, e.references]);
+}
 function replyBinding(value) {
   exact(value, ['caseId', 'caseRevision', 'messageRevision', 'mailbox', 'epoch',
-    'category', 'from', 'replyTo', 'aliasRevision', 'aliasAccepted', 'recipientDigest', 'bodyDigest']);
+    'category', 'from', 'replyTo', 'aliasRevision', 'aliasAccepted', 'envelope']);
   if (!id(value.caseId) || !id(value.mailbox) || !counter(value.epoch) ||
       !counter(value.caseRevision) || !counter(value.messageRevision) || !counter(value.aliasRevision) ||
       !categories.includes(value.category) || value.aliasAccepted !== true ||
-      value.from !== 'support@curavault.app' || value.replyTo !== value.from ||
-      !digest(value.recipientDigest) || !digest(value.bodyDigest)) fail();
+      value.from !== 'support@curavault.app' || value.replyTo !== value.from) fail();
+  const immutableDigest = envelopeDigest(value.envelope);
+  if (value.envelope.mailbox !== value.mailbox) fail();
   // Canonical allowlisted order; no content/addresses enter synthetic receipts.
   return hash([value.caseId, value.caseRevision, value.messageRevision, value.mailbox,
     value.epoch, value.category, value.from, value.replyTo, value.aliasRevision,
-    value.aliasAccepted, value.recipientDigest, value.bodyDigest]);
+    value.aliasAccepted, immutableDigest]);
 }
 function approveReply(binding, context) {
   actor(context, restricted(binding.category));
-  return { phase: 'approved', binding: replyBinding(binding), approvedBy: context.id };
+  return Object.freeze({ phase: 'approved', binding: replyBinding(binding), approvedBy: context.id });
 }
 function reserveReply(receipt, binding, context) {
   exact(receipt, ['phase', 'binding', 'approvedBy']);
@@ -103,7 +132,7 @@ function reserveReply(receipt, binding, context) {
   if (receipt.phase !== 'approved' || receipt.binding !== replyBinding(binding) ||
       receipt.approvedBy !== context.id) fail();
   // Returns an inert model state; a real DB CAS must consume approval once.
-  return { ...receipt, phase: 'reserved' };
+  return Object.freeze({ ...receipt, phase: 'reserved' });
 }
 function recordReplyOutcome(receipt, outcome) {
   exact(receipt, ['phase', 'binding', 'approvedBy']);
@@ -112,4 +141,4 @@ function recordReplyOutcome(receipt, outcome) {
   return { ...receipt, phase: outcome };
 }
 
-module.exports = { planSyncCommit, transitionCase, approveReply, reserveReply, recordReplyOutcome };
+module.exports = { planSyncCommit, transitionCase, createReplyEnvelope, approveReply, reserveReply, recordReplyOutcome };

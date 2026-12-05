@@ -14,7 +14,8 @@ reviewer's owned checkout. No filesystem writes/child-process permission is give
 Node's permission model is not claimed to be a network firewall; the modules
 contain no network/credential/transport API. No real mailbox or account fixture.
 
-5 December actual result: **10 tests passed, zero failed**, exit 0. First runner
+5 December successor actual result: **23 tests passed, zero failed**, exit 0,
+57ms test duration. The ten initial controls are retained. First original runner
 attempt from repository root was denied by the filesystem sandbox during test
 discovery before tests; moving cwd to this allowlisted folder resolved it without
 broadening permissions. No application, SQL or protected runtime was executed.
@@ -23,6 +24,15 @@ Witnesses cover duplicate pages, decimal history precision, partial/malformed
 batch rollback, stale revision, connection revocation, expired cursor refusal,
 thread substitution/removal, AAL/role negatives, sensitive-case escalation,
 metadata-only audit shape, exact reply binding and uncertain outcome no-retry.
+
+The successor to677c372 adds thirteen envelope controls: subject/body changes,
+same-revision parent replacement, thread substitution, To/Cc/Bcc role swaps,
+recipient addition, reply header/order changes, defensive immutability and
+property-order-independent canonicalization, mailbox namespace/old-shape refusal,
+header/Unicode/size negatives, and receipt content exclusion. See the design's
+exact canonical array. No raw correspondence or real address is used. Node syntax
+and git diff-check also pass. This is focused Tier1 evidence for independent
+model review, not runtime authorization or full production Tier2/Tier3 acceptance.
 
 Limitations: trusted actor/alias validation, database atomicity/durability,
 concurrent store CAS, safe MIME/HTML handling, real sender identity, persistence
