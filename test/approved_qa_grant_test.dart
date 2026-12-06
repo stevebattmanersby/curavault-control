@@ -164,6 +164,25 @@ void main() {
     expect(op.phase, QaGrantPhase.blocked);
   });
 
+  test('SDK AAL2 loss while RPC is pending leaves completion uncertain',
+      () async {
+    final pending = Completer<Object?>();
+    invoke = (params) {
+      calls.add(params);
+      return pending.future;
+    };
+    final op = operation();
+    final future = op.submit(rootPreflightConfirmed: true);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, hasLength(1));
+    sdkAal2 = false;
+    pending.complete(validResult());
+    await future;
+    expect(op.phase, QaGrantPhase.uncertain);
+    await op.submit(rootPreflightConfirmed: true);
+    expect(calls, hasLength(1));
+  });
+
   test('ambiguous, multiple or mismatched response remains terminal', () async {
     for (final result in [
       null,

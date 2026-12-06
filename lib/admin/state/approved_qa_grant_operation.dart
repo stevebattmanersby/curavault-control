@@ -143,6 +143,7 @@ class ApprovedQaGrantOperation extends ChangeNotifier {
       if (_disposed ||
           !_authorized ||
           _auth.authUid != actor ||
+          !_currentSdkAal2() ||
           !_matches(result)) {
         _set(QaGrantPhase.uncertain);
         return;
