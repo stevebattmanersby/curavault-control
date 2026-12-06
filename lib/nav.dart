@@ -2,6 +2,8 @@ import 'package:curavault_admin/admin/pages/admin_shell.dart';
 import 'package:curavault_admin/admin/pages/ai_usage_page.dart';
 import 'package:curavault_admin/admin/pages/audit_logs_page.dart';
 import 'package:curavault_admin/admin/pages/billing_page.dart';
+import 'package:curavault_admin/admin/pages/approved_qa_grant_page.dart';
+import 'package:curavault_admin/admin/state/approved_qa_grant_operation.dart';
 import 'package:curavault_admin/admin/pages/compliance_page.dart';
 import 'package:curavault_admin/admin/pages/dashboard_page.dart';
 import 'package:curavault_admin/admin/pages/development_control_page.dart';
@@ -287,6 +289,12 @@ class AppRouter {
                 name: 'billing',
                 pageBuilder: (context, state) =>
                     const NoTransitionPage(child: BillingPage())),
+            if (ApprovedQaGrantOperation.localBuildAllowed)
+              GoRoute(
+                  path: '${AppRoutes.billing}/approved-qa-grant',
+                  name: 'approvedQaGrant',
+                  pageBuilder: (context, state) =>
+                      const NoTransitionPage(child: ApprovedQaGrantPage())),
             GoRoute(
                 path: AppRoutes.compliance,
                 name: 'compliance',
