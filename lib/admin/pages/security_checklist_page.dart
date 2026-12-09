@@ -1,4 +1,5 @@
 import 'package:curavault_admin/admin/auth/admin_auth_store.dart';
+import 'package:curavault_admin/admin/data/data_source_status.dart';
 import 'package:curavault_admin/admin/data/models/admin_models.dart';
 import 'package:curavault_admin/admin/state/admin_store.dart';
 import 'package:curavault_admin/admin/utils/jwt_inspector.dart';
@@ -69,6 +70,7 @@ class SecurityChecklistPage extends StatelessWidget {
           ? const Center(child: CircularProgressIndicator())
           : snap == null
               ? _SecurityChecklistEmptyState(
+                  failure: store.securityChecklistFailure,
                   noServiceRoleKeyDetected: noServiceRoleKeyDetected,
                   auth: auth,
                 )
@@ -83,13 +85,31 @@ class SecurityChecklistPage extends StatelessWidget {
 
 class _SecurityChecklistEmptyState extends StatelessWidget {
   const _SecurityChecklistEmptyState(
-      {required this.noServiceRoleKeyDetected, required this.auth});
+      {required this.failure,
+      required this.noServiceRoleKeyDetected,
+      required this.auth});
+
+  final AdminDataSourceKind? failure;
   final bool noServiceRoleKeyDetected;
   final AdminAuthStore auth;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final (title, detail) = switch (failure) {
+      AdminDataSourceKind.notInstrumented => (
+          'Security monitoring is not instrumented.',
+          'Use the approved incident and audit channels to verify security signals.',
+        ),
+      AdminDataSourceKind.error => (
+          'Security signals could not be refreshed.',
+          'Try refreshing again. Investigate repeated failures through the approved incident channel.',
+        ),
+      _ => (
+          'No security signals loaded.',
+          'Refresh to load the security checklist.',
+        ),
+    };
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -101,11 +121,10 @@ class _SecurityChecklistEmptyState extends StatelessWidget {
               Icon(Icons.security_outlined,
                   size: 44, color: cs.onSurfaceVariant),
               const SizedBox(height: AppSpacing.sm),
-              Text('No checklist data yet.',
-                  style: Theme.of(context).textTheme.titleMedium),
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Refresh to load security posture signals. The control site never reads medical content or document names.',
+                detail,
                 style: Theme.of(context)
                     .textTheme
                     .bodyMedium

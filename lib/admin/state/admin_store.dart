@@ -125,6 +125,7 @@ class AdminStore extends ChangeNotifier {
       _compliance = null;
       _systemHealth = null;
       _securityChecklist = null;
+      _securityChecklistFailure = null;
       _websiteCms = null;
       _marketingCms = null;
 
@@ -296,6 +297,9 @@ class AdminStore extends ChangeNotifier {
   // Security checklist
   SecurityChecklistSnapshot? _securityChecklist;
   SecurityChecklistSnapshot? get securityChecklist => _securityChecklist;
+  AdminDataSourceKind? _securityChecklistFailure;
+  AdminDataSourceKind? get securityChecklistFailure =>
+      _securityChecklistFailure;
 
   bool _isSecurityChecklistLoading = false;
   bool get isSecurityChecklistLoading => _isSecurityChecklistLoading;
@@ -366,8 +370,13 @@ class AdminStore extends ChangeNotifier {
     notifyListeners();
     try {
       _securityChecklist = await _repository.getSecurityChecklistSnapshot();
-    } catch (e) {
-      debugPrint('AdminStore.refreshSecurityChecklist failed: $e');
+      _securityChecklistFailure = null;
+    } on AdminNotInstrumentedException {
+      _securityChecklist = null;
+      _securityChecklistFailure = AdminDataSourceKind.notInstrumented;
+    } catch (_) {
+      _securityChecklist = null;
+      _securityChecklistFailure = AdminDataSourceKind.error;
     } finally {
       _isSecurityChecklistLoading = false;
       notifyListeners();
